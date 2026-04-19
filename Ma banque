@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BNP PARIBAS - Espace Client</title>
+<style>
+:root{
+/* Couleurs officielles ajustées */
+--primary:#00664b; 
+--accent:#00ffbd; 
+--bg:#f4f7f6; 
+--white:#fff;
+--text:#2c3e50; 
+--gold:#d4af37; 
+--danger:#e74c3c; 
+--success:#27ae60;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background:var(--bg);color:var(--text);line-height:1.6; padding-bottom: 80px;}
+
+/* LOGO SVG */
+.logo-container { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.stars-svg { width: 30px; height: 30px; fill: var(--accent); }
+
+/* ÉCRAN DE CHARGEMENT */
+#loader-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(255, 255, 255, 0.98);
+    display: none; flex-direction: column; justify-content: center;
+    align-items: center; z-index: 3000;
+}
+.spinner {
+    width: 45px; height: 45px;
+    border: 4px solid #eee;
+    border-top: 4px solid var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 20px;
+}
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* NOTIFICATIONS & TOASTS */
+#push-notif {
+    position: fixed; top: -100px; left: 5%; width: 90%; background: var(--danger); color: white;
+    padding: 15px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    transition: top 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); font-size: 0.85rem; font-weight: bold; text-align: center;
+}
+#push-notif.show { top: 20px; }
+
+#welcome-toast {
+    position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); width: auto; min-width: 250px;
+    background: var(--primary); color: white; padding: 12px 25px; border-radius: 50px;
+    z-index: 2001; box-shadow: 0 5px 15px rgba(0,0,0,0.2); transition: bottom 0.5s ease-out;
+    text-align: center; font-weight: 500;
+}
+#welcome-toast.show { bottom: 90px; }
+
+/* ÉLÉMENTS DE BLOCAGE */
+.stamp {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-15deg);
+    border: 4px solid #e74c3c; color: #e74c3c; font-size: 2.2rem; font-weight: 900;
+    padding: 5px 20px; border-radius: 10px; text-transform: uppercase; opacity: 0.8;
+    letter-spacing: 5px; pointer-events: none; z-index: 10; background: rgba(255, 255, 255, 0.8);
+    display: none; box-shadow: 0 0 10px rgba(231,76,60,0.2);
+}
+
+header{background:var(--primary);color:white;padding:0 5%;height:70px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1000; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+.logo-text { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.5px; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.top-icon { font-size: 1.2rem; cursor: pointer; display: none; }
+.btn-logout-small { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); padding: 5px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: bold; cursor: pointer; display: none; }
+.header-avatar { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent); display: none; object-fit: cover; cursor: pointer; }
+
+.bottom-nav {
+    position: fixed; bottom: 0; left: 0; width: 100%; background: white;
+    display: none; justify-content: space-around; align-items: center;
+    height: 75px; border-top: 1px solid #eee; z-index: 1000;
+}
+.nav-item { text-align: center; color: #7f8c8d; font-size: 0.65rem; cursor: pointer; flex: 1; padding: 10px 0; transition: color 0.3s;}
+.nav-item:active { color: var(--primary); }
+.nav-icon { font-size: 1.4rem; display: block; margin-bottom: 2px; }
+
+.btn-auth{background:var(--accent);color:var(--primary);border:none;padding:12px 25px;border-radius:8px;font-weight:bold;cursor:pointer; transition: all 0.2s;}
+.btn-auth:active{transform: scale(0.96); opacity: 0.9;}
+
+.page{display:none;padding:20px 5%;max-width:1100px;margin:auto; animation: fadeIn 0.4s ease-in-out;}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.blink-danger { color: var(--danger); font-weight: 800; animation: blinker 1s linear infinite; }
+@keyframes blinker { 50% { opacity: 0.3; } }
+.glow-balance { animation: pulse-glow 2.5s infinite; border: 1.5px solid var(--gold) !important; }
+@keyframes pulse-glow { 0% { box-shadow: 0 0 5px rgba(212, 175, 55, 0.2); } 50% { box-shadow: 0 0 15px rgba(212, 175, 55, 0.4); } 100% { box-shadow: 0 0 5px rgba(212, 175, 55, 0.2); } }
+
+.block-alert { background: #fff5f5; border: 1px solid #feb2b2; border-radius: 15px; padding: 20px; margin-bottom: 20px; color: #c53030; text-align: center; }
+.hero-section{background:white;padding:40px 20px;border-radius:25px;box-shadow:0 10px 25px rgba(0,0,0,0.03);text-align:center;}
+.balance-hero{background:linear-gradient(135deg,var(--primary),#004d39);color:white;padding:25px;border-radius:20px;margin-bottom:20px; position: relative; overflow: hidden; box-shadow: 0 8px 20px rgba(0,102,75,0.2);}
+.acc-row{background:white;padding:15px;border-radius:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;border-left:5px solid var(--primary);box-shadow:0 2px 8px rgba(0,0,0,0.04);}
+
+/* CARTE VISA */
+.card-container { perspective: 1000px; width: 320px; height: 190px; margin: 25px auto; }
+.card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; cursor: pointer; }
+.card-container.flipped .card-inner { transform: rotateY(180deg); }
+.card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 15px; color: white; box-shadow: 0 15px 35px rgba(0,0,0,0.2); padding: 20px; }
+.card-front { background: linear-gradient(135deg, #1a1a1a 0%, #333 100%); border: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; justify-content: space-between; }
+.card-back { background: linear-gradient(135deg, #222, #000); transform: rotateY(180deg); padding: 0; }
+.chip { width: 45px; height: 35px; background: linear-gradient(135deg, #f0d57a, #d4af37); border-radius: 6px; position: relative; }
+.visa-logo { font-style: italic; font-weight: 900; font-size: 1.4rem; color: #fff; text-align: right; }
+.card-number { font-family: 'Courier New', Courier, monospace; font-size: 1.25rem; letter-spacing: 2px; margin: 15px 0; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+.card-info-row { display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.7rem; }
+.black-strip { background: #000; height: 45px; width: 100%; margin-top: 25px; }
+.cvv-strip { background: #eee; height: 32px; width: 75%; margin: 15px auto; color: #333; display: flex; align-items: center; justify-content: flex-end; padding-right: 15px; font-weight: bold; border-radius: 4px; }
+.toggle-eye { background: rgba(255,255,255,0.15); border: none; color: white; border-radius: 50%; width: 35px; height: 35px; cursor: pointer; backdrop-filter: blur(5px); }
+</style>
+</head>
+<body>
+<div id="loader-overlay">
+    <div class="spinner"></div>
+    <p style="color:var(--primary); font-weight:bold; letter-spacing:1px; font-size: 0.9rem;">SÉCURISATION DE LA SESSION...</p>
+    <p style="font-size:0.7rem; color:#888; margin-top:8px;">Vérification SECURE-PASS 7.0</p>
+</div>
+
+<div id="push-notif">
+    🚨 ALERTE : Compte bloqué. Régularisez les 1 650,00 € pour libérer vos fonds.
+</div>
+
+<div id="welcome-toast">
+    Ravi de vous revoir, <span id="toast-user-name"></span> 👋
+</div>
+
+<header>
+    <div class="logo-container" onclick="logoAction()">
+        <svg class="stars-svg" viewBox="0 0 100 100">
+            <path d="M20,50 L30,45 L25,35 L35,40 L45,30 L40,40 L50,45 L40,50 L45,60 L35,55 L25,65 L30,55 Z" fill="#00ffbd"/>
+            <circle cx="65" cy="35" r="4" fill="#00ffbd"/>
+            <circle cx="80" cy="50" r="3" fill="#00ffbd"/>
+            <circle cx="70" cy="70" r="5" fill="#00ffbd"/>
+        </svg>
+        <div class="logo-text">BNP PARIBAS</div>
+    </div>
+    <div class="header-right">
+        <span id="top-notif" class="top-icon" onclick="alert('Aucune nouvelle notification')">🔔</span>
+        <span id="top-settings" class="top-icon" onclick="showPage('profil')">⚙️</span>
+        <img id="user-photo" class="header-avatar" src="https://i.pravatar.cc/150?u=Melissa" onclick="showPage('profil')">
+        <button id="auth-btn" class="btn-auth" onclick="showPage('login')">Accès Client</button>
+        <button id="logout-btn" class="btn-logout-small" onclick="handleLogout()">Déconnexion</button>
+    </div>
+</header>
+
+<nav class="bottom-nav" id="bottom-menu">
+    <div class="nav-item" onclick="showPage('dashboard')"><span class="nav-icon">📊</span>Comptes</div>
+    <div class="nav-item" onclick="showPage('historique')"><span class="nav-icon">📜</span>Historique</div>
+    <div class="nav-item" onclick="showPage('virement')"><span class="nav-icon">💸</span>Virement</div>
+    <div class="nav-item" onclick="showPage('retrait')"><span class="nav-icon">🏧</span>Retrait</div>
+    <div class="nav-item" onclick="showPage('conseiller')"><span class="nav-icon">💬</span>Conseiller</div>
+</nav>
+
+<div id="accueil" class="page" style="display:block;">
+    <div class="hero-section">
+        <h1 style="color:var(--primary); margin-bottom:15px; font-size: 1.8rem;">La banque d'un monde qui change.</h1>
+        <p style="color: #555;">Accédez à tous nos services bancaires en un clic.</p>
+        <div style="margin:40px 0; border:1px solid #eee; padding:30px; border-radius:20px; background:#fcfcfc;">
+             <p style="font-size:0.95rem; margin-bottom:20px; font-weight: 500;">Déjà client ?</p>
+             <button class="btn-auth" style="width:100%; max-width: 250px;" onclick="showPage('login')">Me connecter</button>
+        </div>
+    </div>
+</div>
+
+<div id="login" class="page">
+    <div class="hero-section" style="max-width:400px; margin:auto; border: 1px solid #eee;">
+        <h2 style="color: var(--primary); margin-bottom: 5px;">Connexion</h2>
+        <p style="font-size:0.8rem; color:#666; margin-bottom:20px;">Identification sécurisée</p>
+        <div style="text-align: left; margin-bottom: 5px; font-size: 0.8rem; font-weight: bold; color: var(--primary);">N° CLIENT</div>
+        <input type="text" id="user-id" value="" style="width:100%; padding:14px; margin-bottom:20px; border:1px solid #ccc; border-radius:8px; font-size: 1.1rem; letter-spacing: 1px;">
+        <div style="text-align: left; margin-bottom: 5px; font-size: 0.8rem; font-weight: bold; color: var(--primary);">CODE SECRET</div>
+        <input type="password" id="user-pass" readonly placeholder="••••••" style="width:100%; padding:15px; margin-bottom:20px; border:1px solid #ddd; border-radius:8px; text-align:center; font-size:1.8rem; letter-spacing:8px; background: #fafafa;">
+        <div id="keyboard" style="display:grid; grid-template-columns:repeat(5,1fr); gap:10px;"></div>
+        <button class="btn-auth" style="width:100%; margin-top:25px; padding:16px; font-size: 1rem;" onclick="doLogin()">ACCÉDER À MES COMPTES</button>
+    </div>
+</div>
+
+<div id="dashboard" class="page">
+    <div class="block-alert">
+        <h3 style="color:var(--danger); margin-bottom: 8px;">🚨 RESTRICTION ADMINISTRATIVE</h3>
+        <p style="margin:5px 0; font-size:1rem; border:1px dashed var(--danger); padding:15px; background: white; border-radius: 10px;">
+            Compte sous séquestre. Les fonds de <span class="blink-danger">26 743 200,00 €</span> sont bloqués jusqu'au paiement des frais (1 650,00 €).
+        </p>
+    </div>
+
+    <div class="balance-hero glow-balance">
+        <div id="account-stamp" class="stamp">BLOQUÉ</div>
+        <small id="welcome" style="text-transform: uppercase; letter-spacing: 1px;"></small>
+        <div id="balance" style="font-size:2.4rem;font-weight:900; margin: 10px 0;"></div>
+        <div style="font-size:0.75rem; background: rgba(0,0,0,0.2); display: inline-block; padding: 4px 12px; border-radius: 20px;">Avoirs totaux gelés</div>
+    </div>
+
+    <div id="accounts-list"></div>
+
+    <div class="card-container" id="visa-card" onclick="flipCard(event)">
+        <div class="card-inner">
+            <div class="card-front">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                    <div class="chip"></div>
+                    <div style="text-align:right">
+                        <div style="color:var(--gold); font-size:0.65rem; font-weight:900; letter-spacing: 1px;">VISA INFINITE</div>
+                        <div class="visa-logo">VISA</div>
+                    </div>
+                </div>
+                <div class="card-number"><span id="card-num-text">•••• •••• •••• 8018</span></div>
+                <div class="card-info-row">
+                    <div>
+                        <div style="font-size:0.55rem; opacity:0.8; margin-bottom: 2px;">TITULAIRE</div>
+                        <div id="card-owner" style="text-transform:uppercase; font-weight:bold; letter-spacing: 0.5px;"></div>
+                    </div>
+                    <div style="text-align:center"><div style="font-size:0.55rem; opacity:0.8; margin-bottom: 2px;">VALIDE FIN</div><div style="font-weight:bold;">12/28</div></div>
+                    <button class="toggle-eye" onclick="toggleCode(event)">👁️</button>
+                </div>
+            </div>
+            <div class="card-back"><div class="black-strip"></div><div style="padding-top:15px;"><div class="cvv-strip">122</div><p style="font-size: 0.5rem; text-align: center; color: #999; margin-top: 10px;">Signature autorisée</p></div></div>
+        </div>
+    </div>
+</div>
+
+<div id="historique" class="page">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="color: var(--primary);">Mes Opérations</h3>
+    </div>
+    <div id="history-list"></div>
+</div>
+
+<div id="virement" class="page">
+    <div class="block-alert" style="padding:40px; border: 2px solid var(--danger);">
+        <h2 style="color:var(--danger)">Virement Refusé</h2>
+        <p style="margin:20px 0; font-weight:600; font-size: 1.1rem;">Erreur de protocole : 0x1650-BLOC</p>
+        <div style="background:white; border:1px solid #feb2b2; padding:20px; border-radius:12px; font-size:0.9rem; text-align: left; color: #333;">
+            <b>Montant requis :</b> 1 650,00 € <br>
+            <b>Statut :</b> En attente de paiement
+        </div>
+    </div>
+</div>
+
+<div id="retrait" class="page">
+    <div class="block-alert" style="background:#fffbe6; border-color:#f1c40f; color: #856404;">
+        <h2 style="margin-bottom: 10px;">🏧 Retrait Mobile</h2>
+        <p>SERVICE INDISPONIBLE</p>
+    </div>
+</div>
+
+<div id="conseiller" class="page">
+    <h3 style="color: var(--primary); margin-bottom: 15px;">Messagerie sécurisée</h3>
+    <div style="background:white; padding:20px; border-radius:15px; border-left:6px solid var(--primary);">
+        <p style="font-size: 0.75rem; color: #888; margin-bottom: 5px;">Aujourd'hui - <strong>M. Lefebvre</strong></p>
+        <p>"Bonjour Mme Penru, le déblocage des 26,7 Millions d'euros sera effectif dès réception des frais de 1 650 €."</p>
+    </div>
+</div>
+
+<div id="profil" class="page">
+    <div class="hero-section">
+        <h3 id="prof-user"></h3>
+        <p style="color:var(--gold); font-weight:bold; font-size: 0.8rem;">CLIENT PRIVILÈGE INFINITE</p>
+    </div>
+</div>
+
+<script>
+let isLoggedIn=false, currentUser=null, codeVisible = false;
+const defaultUsers=[{
+    id:'07568018', pass:'101220', name:'Melissa Penru', 
+    accounts:[{type:'Compte Courant Premium', number:'FR76 3000...018', balance: 8743200},{type:'Livret d\'Épargne (Gelé)', number:'FR76 3000...990', balance: 18000000}],
+    history:[
+        {date:'17/04/2026', label:'Amazon.fr - High Tech', amount: -459.99, type:'minus'},
+        {date:'16/04/2026', label:'Frais de Dossier Administratif', amount: -1650, type:'minus'},
+        {date:'15/04/2026', label:'TotalEnergies - Carburant', amount: -82.00, type:'minus'},
+        {date:'14/04/2026', label:'Starbucks Paris', amount: -6.50, type:'minus'},
+        {date:'13/04/2026', label:'Apple iCloud Storage', amount: -12.99, type:'minus'},
+        {date:'12/04/2026', label:'Virement International Reçu', amount: 26744850, type:'plus'},
+        {date:'10/04/2026', label:'Remboursement Assurance', amount: 45.00, type:'plus'}
+    ]
+}];
+
+// Fonction Son du clavier
+function playKeySound() {
+    try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(600, audioCtx.currentTime);
+        gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + 0.1);
+    } catch (e) {}
+}
+
+function showPage(id){
+    document.querySelectorAll('.page').forEach(p=>p.style.display='none');
+    document.getElementById(id).style.display='block';
+    
+    const showNavExtras = (isLoggedIn && id !== 'login');
+    document.getElementById('bottom-menu').style.display = showNavExtras ? 'flex' : 'none';
+    document.getElementById('logout-btn').style.display = showNavExtras ? 'block' : 'none';
+    document.getElementById('user-photo').style.display = showNavExtras ? 'block' : 'none';
+    document.getElementById('top-notif').style.display = showNavExtras ? 'block' : 'none';
+    document.getElementById('top-settings').style.display = showNavExtras ? 'block' : 'none';
+    document.getElementById('auth-btn').style.display = (isLoggedIn || id === 'login') ? 'none' : 'block';
+    
+    if(id==='dashboard') {
+        renderDashboard();
+        document.getElementById('account-stamp').style.display = 'block';
+        const wToast = document.getElementById('welcome-toast');
+        document.getElementById('toast-user-name').textContent = currentUser.name;
+        wToast.classList.add('show');
+        setTimeout(() => { wToast.classList.remove('show'); }, 3000);
+    }
+    if(id==='historique') renderHistory();
+    if(id==='profil') document.getElementById('prof-user').textContent = currentUser.name;
+    if(id==='login') { 
+        document.getElementById('user-pass').value = ''; 
+        generateKeyboard(); 
+    }
+    window.scrollTo(0,0);
+}
+
+function renderDashboard(){
+    const total = currentUser.accounts.reduce((a,b)=>a+b.balance, 0);
+    document.getElementById('balance').textContent = total.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+    document.getElementById('welcome').textContent = `Bonjour, Mme ${currentUser.name}`;
+    document.getElementById('card-owner').textContent = currentUser.name;
+    const list = document.getElementById('accounts-list'); list.innerHTML='';
+    currentUser.accounts.forEach(acc=>{
+        list.innerHTML += `<div class="acc-row"><div><b>${acc.type}</b><br><small style="color:#888;">${acc.number}</small></div><div style="font-weight:bold;">${acc.balance.toLocaleString()} €</div></div>`;
+    });
+}
+
+function renderHistory(){
+    const histList = document.getElementById('history-list'); histList.innerHTML = '';
+    currentUser.history.forEach(item => {
+        histList.innerHTML += `<div class="acc-row" style="border-left:6px solid ${item.type==='plus'?'var(--success)':'var(--danger)'}"><div><b>${item.label}</b><br><small>${item.date}</small></div><div style="color:${item.type==='plus'?'var(--success)':'var(--danger)'}; font-weight:bold;">${item.type==='plus'?'+':''}${item.amount.toLocaleString()} €</div></div>`;
+    });
+}
+
+function flipCard(e) { if(!e.target.closest('.toggle-eye')) document.getElementById('visa-card').classList.toggle('flipped'); }
+function toggleCode(e) { e.stopPropagation(); codeVisible = !codeVisible; document.getElementById('card-num-text').textContent = codeVisible ? '4532 0188 9400 8018' : '•••• •••• •••• 8018'; e.target.textContent = codeVisible ? '🕶️' : '👁️'; }
+
+function generateKeyboard(){
+    const kb=document.getElementById('keyboard'); kb.innerHTML='';
+    [0,1,2,3,4,5,6,7,8,9,'←'].sort(()=>Math.random()-0.5).forEach(k=>{
+        const btn=document.createElement('div'); btn.style='background:#fff; border:1px solid #ddd; padding:15px; text-align:center; border-radius:10px; cursor:pointer; font-weight:bold;';
+        btn.textContent=k;
+        btn.onclick=()=>{
+            playKeySound();
+            if ("vibrate" in navigator) navigator.vibrate(40);
+            const inp=document.getElementById('user-pass');
+            if(k==='←') inp.value=inp.value.slice(0,-1);
+            else if(inp.value.length<6) inp.value+=k;
+        };
+        kb.appendChild(btn);
+    });
+}
+
+function doLogin(){
+    const id=document.getElementById('user-id').value;
+    const pass=document.getElementById('user-pass').value;
+    const user = defaultUsers.find(u=>u.id===id && u.pass===pass);
+    if(user){
+        const loader = document.getElementById('loader-overlay');
+        loader.style.display = 'flex';
+        setTimeout(() => {
+            loader.style.display = 'none';
+            isLoggedIn=true; currentUser=user; 
+            showPage('dashboard');
+        }, 3000);
+    } else { alert("Identifiant ou code secret incorrect."); }
+}
+
+function handleLogout(){ isLoggedIn=false; showPage('accueil'); }
+function logoAction(){ isLoggedIn ? showPage('dashboard') : showPage('accueil'); }
+
+// --- ÉCOUTEUR GLOBAL POUR VIBRATION ALERTE (COMPTE BLOQUÉ) ---
+document.addEventListener('click', function(e) {
+    const target = e.target.closest('.nav-item, button, .top-icon, .logo-container, .toggle-eye, #user-photo');
+    if (target && isLoggedIn) {
+        if ("vibrate" in navigator) {
+            // Motif Alerte : Trrr-Tr-Tr (Une longue, deux courtes)
+            navigator.vibrate([150, 50, 100, 50, 100]);
+        }
+        playKeySound();
+    }
+}, true);
+
+</script>
+</body>
+</html>
